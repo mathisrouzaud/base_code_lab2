@@ -83,7 +83,7 @@ Queue* shuntingYard(Queue* infix){
 		if(token_is_number(token)){
 			output_queue = queue_push(output_queue,token);
 		}
-		if(token_is_operator(token)){
+		else if(token_is_operator(token)){
 			while(!stack_empty(operator_stack)){
 				Token* top_token = (Token*)stack_top(operator_stack);
 
@@ -96,7 +96,7 @@ Queue* shuntingYard(Queue* infix){
 						operator_stack = stack_pop(operator_stack);
 						output_queue = queue_push(output_queue, top_token);
 					}else{
-						break; //condition pas remplie
+						break; //condition non remplie
 					}
 				}else{
 					break;//le sommet n'est pas un opérateur
@@ -105,10 +105,10 @@ Queue* shuntingYard(Queue* infix){
 			operator_stack = stack_push(operator_stack, token);
 		}
 		
-		if(token_is_parenthesis(token) && token_parenthesis(token)=='('){
+		else if(token_is_parenthesis(token) && token_parenthesis(token)=='('){
 			operator_stack = stack_push(operator_stack, token);
 		}
-		if(token_is_parenthesis(token) && token_parenthesis(token)==')'){
+		else if(token_is_parenthesis(token) && token_parenthesis(token)==')'){
 			while(!stack_empty(operator_stack)){
 				Token* top = (Token*)stack_top(operator_stack);
 
@@ -135,9 +135,59 @@ Queue* shuntingYard(Queue* infix){
         output_queue = queue_push(output_queue, top_token);
     }
 
-	delete_stack(&operator_stack); // On libère la structure de la pile
+	delete_stack(&operator_stack); // On libere la structure de la pile
 
 	return output_queue;
+}
+
+Token* evaluateOperator(Token* arg1, Token* op, Token* arg2){
+	float value_1 = token_value(arg1);
+	float value_2 = token_value(arg2);
+	char operator_value = token_operator(op);
+	float result;
+	switch(operator_value){
+		case '*': result = value_1 * value_2 ; break;
+		case '/': result = value_1 / value_2 ; break;
+		case '+': result = value_1 + value_2 ; break;
+		case '-': result = value_1 - value_2 ; break;
+		case '^': result = pow(value_1, value_2); break;
+	}
+	return create_token_from_value(result);
+}
+
+float evaluateExpression(Queue* postfix){
+	unsigned int size = queue_size(postfix);
+	Stack* expression_stack = create_stack(size);
+
+	for(unsigned int i = 0; i<size; i++){
+		Token* token_cur = (Token*)queue_top(postfix);
+		postfix = queue_pop(postfix);
+		if(token_is_operator(token_cur)){
+			Token* operand_2 = (Token*)stack_top(expression_stack);
+			expression_stack = stack_pop(expression_stack);
+			Token* operand_1 = (Token*)stack_top(expression_stack);
+			expression_stack = stack_pop(expression_stack);
+			//calcul 
+			Token* token_result = evaluateOperator(operand_1,token_cur,operand_2);
+			expression_stack = stack_push(expression_stack,token_result);
+			//liberation memoire
+			delete_token(&operand_1);
+            delete_token(&operand_2);
+            delete_token(&token_cur);
+		}
+		else if(token_is_number(token_cur)){
+			expression_stack = stack_push(expression_stack, token_cur);
+		}
+	}
+
+	Token* last_token = (Token*)stack_top(expression_stack);
+	float result = token_value(stack_top(expression_stack));
+
+	expression_stack = stack_pop(expression_stack);
+    delete_token(&last_token);
+    delete_stack(&expression_stack);
+
+	return result;
 }
 
 void computeExpressions(FILE* input) {
@@ -151,15 +201,17 @@ void computeExpressions(FILE* input) {
 			print_queue(stdout, q);
 			printf("\n");
 			printf("Postfix	: ");
-			print_queue(stdout, shuntingYard(q));
-			printf("\n\n");
-			//free token (pour la question 3)
-			while (!queue_empty(q)) {
-                Token* t = (Token*)queue_top(q);
-                q = queue_pop(q);
-                delete_token(&t);
+			Queue* postfix = shuntingYard(q);
+			print_queue(stdout, postfix);
+			printf("\n");
+			// l'evaluation va vider la file postfix
+            if (!queue_empty(postfix)) { // sécurité
+                float resultat = evaluateExpression(postfix);
+                printf("Evaluate: %f\n", resultat);
             }
-			//free queue
+            printf("\n");
+			//free
+			delete_queue(&postfix);
 			delete_queue(&q);
  		}
  	}
